@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#07110e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Radar Insetos" />
+  <title>Radar Acústico de Cigarras e Insetos</title>
+
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            radarbg: '#060e0b',
+            panel: '#0d1915',
+            panel2: '#12221c',
+            line: '#1e382e',
+            neon: '#22c55e',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Estilo customizado complementar para sliders e barras de progresso */
+    body {
+      background-color: #060e0b;
+      color: #ecfdf5;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior-y: contain;
+    }
+
+    input[type="range"].radar-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 9999px;
+      background: #172d24;
+      outline: none;
+      border: 1px solid #244739;
+    }
+
+    input[type="range"].radar-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #22c55e;
+      border: 2px solid #ecfdf5;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.55);
+    }
+
+    input[type="range"].radar-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #22c55e;
+      border: 2px solid #ecfdf5;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.55);
+    }
+
+    canvas.responsive-canvas {
+      display: block;
+      width: 100%;
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-radarbg text-emerald-50 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <div class="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-6 space-y-4">
+
+    <!-- Cabeçalho Principal -->
+    <header class="rounded-2xl bg-panel border border-line p-4 sm:p-5 shadow-lg">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
+              <span id="status-dot" class="h-2 w-2 rounded-full bg-amber-400"></span>
+              <span id="status-text">Aguardando Início</span>
+            </span>
+            <span class="rounded-full bg-panel2 border border-line px-2.5 py-0.5 text-xs font-mono text-emerald-200/80">
+              3.5 kHz – 8.5 kHz
+            </span>
+            <span id="pwa-badge" class="rounded-full bg-sky-500/15 border border-sky-500/30 px-2.5 py-0.5 text-xs font-medium text-sky-300">
+              PWA Pronto
+            </span>
+          </div>
+          <h1 class="mt-2 text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+            Radar Acústico de Cigarras e Insetos
+          </h1>
+          <p class="mt-1 text-xs sm:text-sm text-emerald-200/75">
+            Análise espectral FFT via microfone, orientação por bússola e histórico rolante com exportação em <span class="font-mono text-emerald-300">deteccao_insetos.csv</span>.
+          </p>
+        </div>
+
+        <!-- Botões principais de ação -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="btn-toggle-audio"
+            type="button"
+            class="flex-1 sm:flex-none rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-bold px-4 py-2.5 text-sm transition shadow-md shadow-emerald-500/20"
+          >
+            Iniciar Escuta
+          </button>
+          <button
+            id="btn-enable-compass"
+            type="button"
+            class="flex-1 sm:flex-none rounded-xl bg-panel2 hover:bg-emerald-950/60 border border-line text-emerald-200 font-semibold px-3.5 py-2.5 text-sm transition"
+          >
+            Ativar Bússola
+          </button>
+          <button
+            id="btn-install-pwa"
+            type="button"
+            class="hidden rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-semibold px-3.5 py-2.5 text-sm transition"
+          >
+            Instalar App
+          </button>
+        </div>
+      </div>
+
+      <!-- Aviso de contexto seguro (HTTPS / localhost) e mensagens do sistema -->
+      <div id="context-banner" class="mt-3 rounded-xl bg-amber-500/10 border border-amber-400/30 px-3.5 py-2.5 text-xs text-amber-200 leading-relaxed">
+        <strong>Permissões e Contexto Seguro:</strong> O acesso ao microfone (<span class="font-mono">getUserMedia</span>) e aos sensores de orientação (<span class="font-mono">DeviceOrientationEvent</span>) exige <strong>HTTPS</strong> ou <strong>localhost</strong> e permissão explícita no navegador. No iOS/Safari, toque em <em>Ativar Bússola</em> para solicitar acesso ao sensor.
+      </div>
+      <div id="message-box" class="hidden mt-2.5 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-medium border"></div>
+    </header>
+
+    <!-- Painel de Métricas Instantâneas -->
+    <section class="rounded-2xl bg-panel border border-line p-4 sm:p-5 shadow-lg">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2.5">
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-300/80">
+          Intensidade Filtrada na Banda Alvo (3,5 – 8,5 kHz)
+        </span>
+        <span id="sample-counter" class="text-xs font-mono text-emerald-200/70">
+          Registros CSV: 0 | Pulsos: 0
+        </span>
+      </div>
+
+      <!-- Barra de energia -->
+      <div class="w-full h-3.5 rounded-full bg-panel2 border border-line overflow-hidden">
+        <div
+          id="energy-bar"
+          class="h-full w-0 rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-rose-500 transition-all duration-75"
+        ></div>
+      </div>
+
+      <!-- Grid de indicadores numéricos -->
+      <div class="mt-3.5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div class="rounded-xl bg-panel2 border border-line p-3">
+          <div class="text-[11px] uppercase tracking-wider text-emerald-200/60">Energia Suav.</div>
+          <div id="metric-energy" class="mt-1 font-mono text-sm sm:text-base font-bold text-white">0.0000</div>
+        </div>
+        <div class="rounded-xl bg-panel2 border border-line p-3">
+          <div class="text-[11px] uppercase tracking-wider text-emerald-200/60">dB Relativo</div>
+          <div id="metric-db" class="mt-1 font-mono text-sm sm:text-base font-bold text-emerald-300">-60.0 dB</div>
+        </div>
+        <div class="rounded-xl bg-panel2 border border-line p-3">
+          <div class="text-[11px] uppercase tracking-wider text-emerald-200/60">Foco Espectral</div>
+          <div id="metric-focus" class="mt-1 font-mono text-sm sm:text-base font-bold text-sky-300">0.0%</div>
+        </div>
+        <div class="rounded-xl bg-panel2 border border-line p-3">
+          <div class="text-[11px] uppercase tracking-wider text-emerald-200/60">Cadência</div>
+          <div id="metric-cadence" class="mt-1 font-mono text-sm sm:text-base font-bold text-amber-300">0.0/s</div>
+        </div>
+        <div class="rounded-xl bg-panel2 border border-line p-3">
+          <div class="text-[11px] uppercase tracking-wider text-emerald-200/60">Tendência</div>
+          <div id="metric-trend" class="mt-1 font-mono text-sm sm:text-base font-bold text-white">estável →</div>
+        </div>
+        <div class="rounded-xl bg-panel2 border border-line p-3">
+          <div class="text-[11px] uppercase tracking-wider text-emerald-200/60">Rumo Bússola</div>
+          <div id="metric-heading" class="mt-1 font-mono text-sm sm:text-base font-bold text-teal-300">0° (N)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Grade Central: Mapa Tipo Radar + Gráfico Rolante -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Mapa Circular de Bússola e Proximidade -->
+      <div class="lg:col-span-5 rounded-2xl bg-panel border border-line p-4 sm:p-5 flex flex-col justify-between shadow-lg">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-300">
+              Mapa de Bússola e Proximidade
+            </h2>
+            <span id="compass-source-badge" class="rounded-md bg-panel2 border border-line px-2 py-0.5 text-[11px] font-mono text-emerald-200/75">
+              Manual / Aguardando
+            </span>
+          </div>
+
+          <div class="relative mx-auto w-full max-w-[340px] aspect-square rounded-full bg-[#050c09] border border-emerald-900/80 overflow-hidden shadow-inner">
+            <canvas id="radar-canvas" class="responsive-canvas w-full h-full"></canvas>
+          </div>
+        </div>
+
+        <div class="mt-4 rounded-xl bg-panel2 border border-line p-3 text-center">
+          <div id="zone-badge" class="text-base sm:text-lg font-extrabold tracking-wide text-emerald-300">
+            ZONA: LONGE
+          </div>
+          <div id="pattern-badge" class="mt-0.5 text-xs sm:text-sm font-medium text-emerald-100/80">
+            Padrão: Ambiente / Baixo
+          </div>
+          <div id="compass-detail" class="mt-1.5 text-[11px] font-mono text-emerald-200/60">
+            Topo = Direção apontada | Anéis: LONGE / PERTO / PICO
+          </div>
+        </div>
+      </div>
+
+      <!-- Gráfico Rolante de Histórico -->
+      <div class="lg:col-span-7 rounded-2xl bg-panel border border-line p-4 sm:p-5 flex flex-col justify-between shadow-lg">
+        <div>
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-300">
+                Histórico Rolante de Energia e Limiares
+              </h2>
+              <p class="text-xs text-emerald-200/65">
+                Últimos 120 quadros com limiares dinâmicos de Perto/Pulso e Pico.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-xs font-mono">
+              <span class="inline-flex items-center gap-1.5 text-sky-300">
+                <span class="h-2.5 w-2.5 rounded-full bg-sky-400"></span> Energia
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-amber-300">
+                <span class="h-2.5 w-2.5 rounded-full bg-amber-400"></span> Perto/Pulso
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-rose-400">
+                <span class="h-2.5 w-2.5 rounded-full bg-rose-500"></span> Pico
+              </span>
+            </div>
+          </div>
+
+          <div class="w-full h-[270px] sm:h-[310px] rounded-xl bg-[#050c09] border border-line overflow-hidden">
+            <canvas id="history-canvas" class="responsive-canvas w-full h-full"></canvas>
+          </div>
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-panel2 border border-line px-3.5 py-2.5 text-xs">
+          <div class="font-mono text-emerald-200/80">
+            Limiar Perto/Pulso: <strong id="thr-pulse-label" class="text-amber-300">0.0500</strong> |
+            Limiar Pico: <strong id="thr-peak-label" class="text-rose-400">0.1500</strong>
+          </div>
+          <div id="pulse-status-text" class="font-semibold text-emerald-300">
+            Pulso: Inativo
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controles em Tempo Real e Ações de Dados -->
+    <section class="rounded-2xl bg-panel border border-line p-4 sm:p-5 shadow-lg space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-300">
+          Controles de Calibração, Bússola e Registro
+        </h2>
+        <span class="text-xs text-emerald-200/65">
+          Ajustes aplicados imediatamente na detecção e no mapa
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Sensibilidade 5% - 100% -->
+        <div class="rounded-xl bg-panel2 border border-line p-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="slider-sensitivity" class="text-xs font-bold text-white">
+              Sensibilidade
+            </label>
+            <span id="val-sensitivity" class="font-mono text-xs font-bold text-emerald-300">60%</span>
+          </div>
+          <p class="mt-0.5 text-[11px] text-emerald-200/65">
+            Maior % = capta sinais mais fracos ou distantes.
+          </p>
+          <input
+            id="slider-sensitivity"
+            type="range"
+            min="5"
+            max="100"
+            step="1"
+            value="60"
+            class="radar-slider mt-3"
+          />
+          <div class="mt-2.5 flex items-center gap-2">
+            <button
+              id="btn-sens-minus"
+              type="button"
+              class="flex-1 rounded-lg bg-panel hover:bg-emerald-950 border border-line py-1.5 text-xs font-semibold text-emerald-200 transition"
+            >
+              -5%
+            </button>
+            <button
+              id="btn-sens-plus"
+              type="button"
+              class="flex-1 rounded-lg bg-panel hover:bg-emerald-950 border border-line py-1.5 text-xs font-semibold text-emerald-200 transition"
+            >
+              +5%
+            </button>
+          </div>
+        </div>
+
+        <!-- Filtro de Pureza / Foco na Banda 5% - 85% -->
+        <div class="rounded-xl bg-panel2 border border-line p-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="slider-focus" class="text-xs font-bold text-white">
+              Filtro de Pureza (Foco)
+            </label>
+            <span id="val-focus" class="font-mono text-xs font-bold text-sky-300">35%</span>
+          </div>
+          <p class="mt-0.5 text-[11px] text-emerald-200/65">
+            % mínima de energia em 3,5–8,5 kHz vs. 150 Hz–16 kHz.
+          </p>
+          <input
+            id="slider-focus"
+            type="range"
+            min="5"
+            max="85"
+            step="1"
+            value="35"
+            class="radar-slider mt-3"
+          />
+          <div class="mt-2.5 flex items-center gap-2">
+            <button
+              id="btn-focus-minus"
+              type="button"
+              class="flex-1 rounded-lg bg-panel hover:bg-emerald-950 border border-line py-1.5 text-xs font-semibold text-emerald-200 transition"
+            >
+              -5%
+            </button>
+            <button
+              id="btn-focus-plus"
+              type="button"
+              class="flex-1 rounded-lg bg-panel hover:bg-emerald-950 border border-line py-1.5 text-xs font-semibold text-emerald-200 transition"
+            >
+              +5%
+            </button>
+          </div>
+        </div>
+
+        <!-- Rumo Manual 0° - 360° -->
+        <div class="rounded-xl bg-panel2 border border-line p-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="slider-heading" class="text-xs font-bold text-white">
+              Rumo Manual da Bússola
+            </label>
+            <span id="val-heading" class="font-mono text-xs font-bold text-teal-300">0° (N)</span>
+          </div>
+          <p class="mt-0.5 text-[11px] text-emerald-200/65">
+            Ajusta o rumo manualmente ou serve de fallback sem sensor.
+          </p>
+          <input
+            id="slider-heading"
+            type="range"
+            min="0"
+            max="360"
+            step="1"
+            value="0"
+            class="radar-slider mt-3"
+          />
+          <div class="mt-2.5 flex items-center gap-2">
+            <button
+              id="btn-head-minus"
+              type="button"
+              class="flex-1 rounded-lg bg-panel hover:bg-emerald-950 border border-line py-1.5 text-xs font-semibold text-emerald-200 transition"
+            >
+              -15°
+            </button>
+            <button
+              id="btn-head-plus"
+              type="button"
+              class="flex-1 rounded-lg bg-panel hover:bg-emerald-950 border border-line py-1.5 text-xs font-semibold text-emerald-200 transition"
+            >
+              +15°
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botões de Gerenciamento de Pulsos, Histórico e CSV -->
+      <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-2.5 pt-1">
+        <div class="flex flex-wrap gap-2">
+          <button
+            id="btn-reset-pulses"
+            type="button"
+            class="flex-1 sm:flex-none rounded-xl bg-panel2 hover:bg-amber-950/50 border border-amber-500/30 text-amber-200 font-semibold px-4 py-2.5 text-xs sm:text-sm transition"
+          >
+            Zerar Pulsos
+          </button>
+          <button
+            id="btn-clear-history"
+            type="button"
+            class="flex-1 sm:flex-none rounded-xl bg-panel2 hover:bg-rose-950/50 border border-rose-500/30 text-rose-200 font-semibold px-4 py-2.5 text-xs sm:text-sm transition"
+          >
+            Limpar Histórico
+          </button>
+        </div>
+
+        <button
+          id="btn-export-csv"
+          type="button"
+          class="rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-bold px-5 py-2.5 text-xs sm:text-sm transition shadow-md shadow-sky-500/20"
+        >
+          Exportar / Baixar CSV (deteccao_insetos.csv)
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONFIGURAÇÕES E CONSTANTES DO RADAR ACÚSTICO
+      // =========================================================================
+      const TARGET_MIN_HZ = 3500.0;
+      const TARGET_MAX_HZ = 8500.0;
+      const AUDIBLE_MIN_HZ = 150.0;
+      const AUDIBLE_MAX_HZ = 16000.0;
+      const HISTORY_LEN = 120;
+      const SMOOTHING_ALPHA = 0.25;
+      const CSV_FILENAME = 'deteccao_insetos.csv';
+
+      // Estado global da aplicação
+      const state = {
+        listening: false,
+        audioCtx: null,
+        analyser: null,
+        micStream: null,
+        sourceNode: null,
+        freqData: null,
+
+        prevEnergy: null,
+        smoothedEnergy: 0.0,
+        lastDelta: 0.0,
+        pulseActive: false,
+        pulseCount: 0,
+        pulseTimestamps: [],
+
+        sensitivityPct: 60.0,
+        focusMinPct: 35.0,
+        headingDeg: 0.0,
+        compassLive: false,
+        compassSourceLabel: 'Manual / Aguardando',
+        lastCompassEventMs: 0,
+        sweepAngleDeg: 0.0,
+
+        histEnergy: [],
+        histPulseThr: [],
+        histPeakThr: [],
+        csvRows: [],
+
+        lastUiUpdateMs: 0,
+        deferredInstallPrompt: null,
+      };
+
+      // Referências DOM
+      const dom = {
+        statusDot: document.getElementById('status-dot'),
+        statusText: document.getElementById('status-text'),
+        pwaBadge: document.getElementById('pwa-badge'),
+        contextBanner: document.getElementById('context-banner'),
+        messageBox: document.getElementById('message-box'),
+
+        btnToggleAudio: document.getElementById('btn-toggle-audio'),
+        btnEnableCompass: document.getElementById('btn-enable-compass'),
+        btnInstallPwa: document.getElementById('btn-install-pwa'),
+
+        sampleCounter: document.getElementById('sample-counter'),
+        energyBar: document.getElementById('energy-bar'),
+        metricEnergy: document.getElementById('metric-energy'),
+        metricDb: document.getElementById('metric-db'),
+        metricFocus: document.getElementById('metric-focus'),
+        metricCadence: document.getElementById('metric-cadence'),
+        metricTrend: document.getElementById('metric-trend'),
+        metricHeading: document.getElementById('metric-heading'),
+
+        compassSourceBadge: document.getElementById('compass-source-badge'),
+        zoneBadge: document.getElementById('zone-badge'),
+        patternBadge: document.getElementById('pattern-badge'),
+        compassDetail: document.getElementById('compass-detail'),
+        thrPulseLabel: document.getElementById('thr-pulse-label'),
+        thrPeakLabel: document.getElementById('thr-peak-label'),
+        pulseStatusText: document.getElementById('pulse-status-text'),
+
+        sliderSensitivity: document.getElementById('slider-sensitivity'),
+        sliderFocus: document.getElementById('slider-focus'),
+        sliderHeading: document.getElementById('slider-heading'),
+        valSensitivity: document.getElementById('val-sensitivity'),
+        valFocus: document.getElementById('val-focus'),
+        valHeading: document.getElementById('val-heading'),
+
+        btnSensMinus: document.getElementById('btn-sens-minus'),
+        btnSensPlus: document.getElementById('btn-sens-plus'),
+        btnFocusMinus: document.getElementById('btn-focus-minus'),
+        btnFocusPlus: document.getElementById('btn-focus-plus'),
+        btnHeadMinus: document.getElementById('btn-head-minus'),
+        btnHeadPlus: document.getElementById('btn-head-plus'),
+        btnResetPulses: document.getElementById('btn-reset-pulses'),
+        btnClearHistory: document.getElementById('btn-clear-history'),
+        btnExportCsv: document.getElementById('btn-export-csv'),
+
+        radarCanvas: document.getElementById('radar-canvas'),
+        historyCanvas: document.getElementById('history-canvas'),
+      };
+
+      // =========================================================================
+      // 2. UTILITÁRIOS DE MENSAGEM, BÚSSOLA E LIMIARES
+      // =========================================================================
+      function showMessage(text, type = 'info') {
+        dom.messageBox.classList.remove('hidden', 'bg-emerald-500/15', 'border-emerald-400/40', 'text-emerald-200', 'bg-rose-500/15', 'border-rose-400/40', 'text-rose-200', 'bg-sky-500/15', 'border-sky-400/40', 'text-sky-200');
+        if (type === 'error') {
+          dom.messageBox.classList.add('bg-rose-500/15', 'border-rose-400/40', 'text-rose-200');
+        } else if (type === 'success') {
+          dom.messageBox.classList.add('bg-emerald-500/15', 'border-emerald-400/40', 'text-emerald-200');
+        } else {
+          dom.messageBox.classList.add('bg-sky-500/15', 'border-sky-400/40', 'text-sky-200');
+        }
+        dom.messageBox.textContent = text;
+      }
+
+      function normalizeDeg(deg) {
+        const val = Number(deg);
+        if (!Number.isFinite(val)) return 0;
+        return ((val % 360) + 360) % 360;
+      }
+
+      function headingToCardinal(deg) {
+        const dirs = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
+        const idx = Math.floor(((normalizeDeg(deg) + 22.5) % 360) / 45);
+        return dirs[idx];
+      }
+
+      function getThresholds() {
+        const sens = Math.max(5, Math.min(100, state.sensitivityPct));
+        const focusMin = Math.max(5, Math.min(85, state.focusMinPct));
+        const pulseThr = 0.05 * (50.0 / sens);
+        const nearThr = pulseThr;
+        const peakThr = pulseThr * 3.0;
+        const deltaThr = Math.max(0.001, pulseThr * 0.16);
+        const maxBar = Math.max(0.05, peakThr * 2.0);
+        return { sens, focusMin, pulseThr, nearThr, peakThr, deltaThr, maxBar };
+      }
+
+      function syncControlLabels() {
+        const { pulseThr, peakThr } = getThresholds();
+        const card = headingToCardinal(state.headingDeg);
+        dom.valSensitivity.textContent = `${Math.round(state.sensitivityPct)}%`;
+        dom.valFocus.textContent = `${Math.round(state.focusMinPct)}%`;
+        dom.valHeading.textContent = `${Math.round(state.headingDeg)}° (${card})`;
+        dom.thrPulseLabel.textContent = pulseThr.toFixed(4);
+        dom.thrPeakLabel.textContent = peakThr.toFixed(4);
+      }
+
+      // =========================================================================
+      // 3. SUPORTE PWA (MANIFESTO DINÂMICO VIA BLOB + SERVICE WORKER VIA BLOB)
+      // =========================================================================
+      function setupPwaSupport() {
+        try {
+          const svgIcon = encodeURIComponent(
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+              <rect width="192" height="192" rx="40" fill="#060e0b"/>
+              <circle cx="96" cy="96" r="68" fill="none" stroke="#22c55e" stroke-width="6"/>
+              <circle cx="96" cy="96" r="40" fill="none" stroke="#16a34a" stroke-width="4" stroke-dasharray="6 6"/>
+              <line x1="96" y1="96" x2="148" y2="54" stroke="#4ade80" stroke-width="6" stroke-linecap="round"/>
+              <circle cx="96" cy="96" r="9" fill="#86efac"/>
+            </svg>`
+          );
+
+          const manifestObj = {
+            name: 'Radar Acústico de Cigarras e Insetos',
+            short_name: 'Radar Insetos',
+            description: 'Radar acústico offline-friendly com FFT (3.5–8.5 kHz), bússola, gráfico rolante e CSV.',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#060e0b',
+            theme_color: '#07110e',
+            orientation: 'portrait-primary',
+            icons: [
+              {
+                src: `data:image/svg+xml,${svgIcon}`,
+                sizes: '192x192',
+                type: 'image/svg+xml',
+                purpose: 'any maskable'
+              }
+            ]
+          };
+
+          const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+          const manifestUrl = URL.createObjectURL(manifestBlob);
+          const linkEl = document.createElement('link');
+          linkEl.rel = 'manifest';
+          linkEl.href = manifestUrl;
+          document.head.appendChild(linkEl);
+        } catch (err) {
+          console.warn('Falha ao configurar manifesto dinâmico:', err);
+        }
+
+        const isSecure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        if (!isSecure) {
+          dom.contextBanner.classList.remove('bg-amber-500/10', 'border-amber-400/30', 'text-amber-200');
+          dom.contextBanner.classList.add('bg-rose-500/15', 'border-rose-400/40', 'text-rose-200');
+        }
+
+        if ('serviceWorker' in navigator && isSecure) {
+          try {
+            const swCode = `
+              const CACHE_NAME = 'radar-acustico-insetos-v1';
+              self.addEventListener('install', (event) => {
+                self.skipWaiting();
+              });
+              self.addEventListener('activate', (event) => {
+                event.waitUntil(self.clients.claim());
+              });
+              self.addEventListener('fetch', (event) => {
+                if (event.request.method !== 'GET') return;
+                event.respondWith(
+                  fetch(event.request).catch(() => caches.match(event.request))
+                );
+              });
+            `;
+            const swBlob = new Blob([swCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(swBlob);
+            navigator.serviceWorker.register(swUrl).then(() => {
+              dom.pwaBadge.textContent = 'PWA Ativo';
+            }).catch(() => {
+              dom.pwaBadge.textContent = 'PWA Local';
+            });
+          } catch (_err) {
+            dom.pwaBadge.textContent = 'PWA Local';
+          }
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          state.deferredInstallPrompt = e;
+          dom.btnInstallPwa.classList.remove('hidden');
+        });
+
+        dom.btnInstallPwa.addEventListener('click', async () => {
+          if (!state.deferredInstallPrompt) {
+            showMessage('Para adicionar à tela inicial, use o menu do navegador ("Adicionar à tela inicial").', 'info');
+            return;
+          }
+          state.deferredInstallPrompt.prompt();
+          const outcome = await state.deferredInstallPrompt.userChoice;
+          if (outcome && outcome.outcome === 'accepted') {
+            showMessage('Aplicativo adicionado à tela inicial com sucesso.', 'success');
+          }
+          state.deferredInstallPrompt = null;
+          dom.btnInstallPwa.classList.add('hidden');
+        });
+      }
+
+      // =========================================================================
+      // 4. BÚSSOLA NATIVA DO CELULAR (DeviceOrientationEvent)
+      // =========================================================================
+      function handleDeviceOrientation(event) {
+        let heading = null;
+
+        // iOS Safari fornece webkitCompassHeading (0 = Norte, sentido horário)
+        if (typeof event.webkitCompassHeading === 'number' && Number.isFinite(event.webkitCompassHeading)) {
+          heading = normalizeDeg(event.webkitCompassHeading);
+          state.compassSourceLabel = 'iOS Compass';
+        } else if (typeof event.alpha === 'number' && Number.isFinite(event.alpha)) {
+          // Em eventos absolutos ou padrão Android: alpha crescente tende ao anti-horário (360 - alpha)
+          heading = normalizeDeg(360.0 - event.alpha);
+          state.compassSourceLabel = event.absolute ? 'Sensor Absoluto' : 'Orientação (alpha)';
+        }
+
+        if (heading !== null) {
+          state.headingDeg = heading;
+          state.compassLive = true;
+          state.lastCompassEventMs = performance.now();
+          dom.sliderHeading.value = String(Math.round(heading));
+          syncControlLabels();
+        }
+      }
+
+      async function requestCompassPermission() {
+        if (!window.DeviceOrientationEvent) {
+          showMessage('Este navegador não expõe DeviceOrientationEvent. Use o controle de Rumo Manual (0°–360°).', 'info');
+          return;
+        }
+
+        try {
+          if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const res = await DeviceOrientationEvent.requestPermission();
+            if (res === 'granted') {
+              window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+              window.addEventListener('deviceorientationabsolute', handleDeviceOrientation, true);
+              showMessage('Permissão da bússola concedida! Gire o celular para orientar o radar.', 'success');
+            } else {
+              showMessage('Permissão da bússola negada. Você ainda pode usar o Rumo Manual (0°–360°).', 'error');
+            }
+          } else {
+            window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+            window.addEventListener('deviceorientationabsolute', handleDeviceOrientation, true);
+            showMessage('Sensor de bússola ativado! Se não girar, mova o aparelho em formato de "8" ou use o Rumo Manual.', 'info');
+          }
+        } catch (err) {
+          showMessage(`Não foi possível ativar a bússola: ${err.message || err}. Use o Rumo Manual.`, 'error');
+        }
+      }
+
+      // =========================================================================
+      // 5. CAPTURA DE ÁUDIO E ANÁLISE FFT (3.5 kHz – 8.5 kHz)
+      // =========================================================================
+      async function startAudioCapture() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showMessage('getUserMedia não é suportado neste navegador ou contexto.', 'error');
+          return;
+        }
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+              channelCount: 1,
+            },
+            video: false,
+          });
+
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const audioCtx = new AudioCtx();
+          if (audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+          }
+
+          const analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 2048;
+          analyser.smoothingTimeConstant = 0.25;
+
+          const source = audioCtx.createMediaStreamSource(stream);
+          source.connect(analyser);
+
+          state.micStream = stream;
+          state.audioCtx = audioCtx;
+          state.analyser = analyser;
+          state.sourceNode = source;
+          state.freqData = new Float32Array(analyser.frequencyBinCount);
+          state.prevEnergy = null;
+          state.listening = true;
+
+          dom.btnToggleAudio.textContent = 'Parar Escuta';
+          dom.btnToggleAudio.classList.remove('bg-emerald-500', 'hover:bg-emerald-400', 'text-slate-950');
+          dom.btnToggleAudio.classList.add('bg-rose-500', 'hover:bg-rose-400', 'text-white');
+          dom.statusDot.classList.remove('bg-amber-400');
+          dom.statusDot.classList.add('bg-emerald-400', 'animate-pulse');
+          dom.statusText.textContent = 'Escutando Ativo';
+
+          showMessage('Microfone ativo! Isolando faixa de 3,5 kHz a 8,5 kHz e registrando dados para CSV.', 'success');
+        } catch (err) {
+          showMessage(`Erro ao acessar o microfone: ${err.message || err}. Verifique a permissão e o uso de HTTPS.`, 'error');
+        }
+      }
+
+      function stopAudioCapture() {
+        state.listening = false;
+        state.pulseActive = false;
+
+        try {
+          if (state.sourceNode) {
+            state.sourceNode.disconnect();
+            state.sourceNode = null;
+          }
+          if (state.micStream) {
+            state.micStream.getTracks().forEach((track) => track.stop());
+            state.micStream = null;
+          }
+          if (state.audioCtx) {
+            state.audioCtx.close();
+            state.audioCtx = null;
+          }
+        } catch (err) {
+          console.warn('Erro ao encerrar áudio:', err);
+        }
+
+        state.analyser = null;
+        state.freqData = null;
+
+        dom.btnToggleAudio.textContent = 'Iniciar Escuta';
+        dom.btnToggleAudio.classList.remove('bg-rose-500', 'hover:bg-rose-400', 'text-white');
+        dom.btnToggleAudio.classList.add('bg-emerald-500', 'hover:bg-emerald-400', 'text-slate-950');
+        dom.statusDot.classList.remove('bg-emerald-400', 'animate-pulse');
+        dom.statusDot.classList.add('bg-amber-400');
+        dom.statusText.textContent = 'Escuta Pausada';
+      }
+
+      function computeBandMetrics(floatDbArray, sampleRate, fftSize) {
+        const binCount = floatDbArray.length;
+        const nyquist = sampleRate / 2.0;
+        const hzPerBin = nyquist / binCount;
+
+        let bandSumMag = 0.0;
+        let bandBinCount = 0;
+        let audibleSumMag = 0.0;
+
+        for (let i = 0; i < binCount; i++) {
+          const freq = i * hzPerBin;
+          // Converte dBFS (-100..0) para amplitude linear positiva escalada
+          const dbVal = Number.isFinite(floatDbArray[i]) ? Math.max(-120.0, floatDbArray[i]) : -120.0;
+          const amp = Math.pow(10.0, (dbVal + 80.0) / 20.0) * 0.05;
+
+          if (freq >= AUDIBLE_MIN_HZ && freq <= AUDIBLE_MAX_HZ) {
+            audibleSumMag += amp;
+            if (freq >= TARGET_MIN_HZ && freq <= TARGET_MAX_HZ) {
+              bandSumMag += amp;
+              bandBinCount += 1;
+            }
+          }
+        }
+
+        const bandEnergy = bandBinCount > 0 ? bandSumMag / bandBinCount : 0.0;
+        const focusPct = audibleSumMag > 1e-12
+          ? Math.max(0.0, Math.min(100.0, (bandSumMag / audibleSumMag) * 100.0))
+          : 0.0;
+
+        return { bandEnergy, focusPct };
+      }
+
+      function stepAudioAnalysis(nowMs) {
+        if (!state.listening || !state.analyser || !state.audioCtx || !state.freqData) {
+          return null;
+        }
+
+        state.analyser.getFloatFrequencyData(state.freqData);
+        const { bandEnergy, focusPct } = computeBandMetrics(
+          state.freqData,
+          state.audioCtx.sampleRate,
+          state.analyser.fftSize
+        );
+
+        const { sens, focusMin, pulseThr, nearThr, peakThr, deltaThr, maxBar } = getThresholds();
+
+        const smoothed = state.prevEnergy === null
+          ? bandEnergy
+          : (SMOOTHING_ALPHA * bandEnergy + (1.0 - SMOOTHING_ALPHA) * state.prevEnergy);
+
+        const delta = state.prevEnergy === null ? 0.0 : (smoothed - state.prevEnergy);
+        state.prevEnergy = smoothed;
+        state.smoothedEnergy = smoothed;
+        state.lastDelta = delta;
+
+        const isFocused = focusPct >= focusMin;
+
+        // Detecção de pulso com histerese
+        if (!state.pulseActive && isFocused && smoothed > pulseThr && delta > deltaThr) {
+          state.pulseActive = true;
+          state.pulseCount += 1;
+          state.pulseTimestamps.push(nowMs);
+        } else if (state.pulseActive && (smoothed < pulseThr * 0.7 || !isFocused)) {
+          state.pulseActive = false;
+        }
+
+        // Mantém pulsos dos últimos 5 segundos para cadência (pulsos/s)
+        state.pulseTimestamps = state.pulseTimestamps.filter((t) => (nowMs - t) <= 5000.0);
+        const cadenceHz = state.pulseTimestamps.length / 5.0;
+
+        let zone = 'LONGE';
+        if (!isFocused && smoothed >= nearThr) {
+          zone = 'RUÍDO LARGO (IGNORADO)';
+        } else if (isFocused && smoothed >= peakThr) {
+          zone = 'MUITO PERTO (PICO)';
+        } else if (isFocused && smoothed >= nearThr) {
+          zone = 'PERTO';
+        }
+
+        let pattern = 'Ambiente / Baixo';
+        if (cadenceHz >= 1.2) {
+          pattern = 'Pulsado Rítmico';
+        } else if (isFocused && smoothed >= nearThr && cadenceHz < 0.4) {
+          pattern = 'Contínuo Agudo';
+        } else if (state.pulseCount >= 2) {
+          pattern = 'Pulsado';
+        }
+
+        const dbRel = 20.0 * Math.log10(smoothed + 1e-9);
+        const trend = delta > deltaThr ? 'subindo ↑' : (delta < -deltaThr ? 'descendo ↓' : 'estável →');
+        const barPct = Math.max(0.0, Math.min(100.0, (smoothed / maxBar) * 100.0));
+
+        const normDist = isFocused
+          ? (1.0 - Math.min(1.0, smoothed / Math.max(peakThr * 1.2, 1e-6)))
+          : 1.0;
+
+        // Atualiza histórico rolante
+        state.histEnergy.push(smoothed);
+        state.histPulseThr.push(pulseThr);
+        state.histPeakThr.push(peakThr);
+        if (state.histEnergy.length > HISTORY_LEN) {
+          state.histEnergy.shift();
+          state.histPulseThr.shift();
+          state.histPeakThr.shift();
+        }
+
+        const headingNorm = normalizeDeg(state.headingDeg);
+        const cardinal = headingToCardinal(headingNorm);
+
+        // Registra linha no buffer CSV
+        state.csvRows.push([
+          new Date().toISOString(),
+          smoothed.toFixed(4),
+          focusPct.toFixed(1),
+          cadenceHz.toFixed(2),
+          dbRel.toFixed(2),
+          trend,
+          state.pulseActive ? 1 : 0,
+          state.pulseCount,
+          zone,
+          pattern,
+          sens.toFixed(1),
+          focusMin.toFixed(1),
+          headingNorm.toFixed(1),
+          cardinal,
+        ]);
+
+        return {
+          smoothed,
+          dbRel,
+          focusPct,
+          cadenceHz,
+          trend,
+          zone,
+          pattern,
+          barPct,
+          normDist,
+          isFocused,
+          headingNorm,
+          cardinal,
+        };
+      }
+
+      // =========================================================================
+      // 6. RENDERIZAÇÃO RESPONSIVA DOS CANVAS (MAPA RADAR E GRÁFICO ROLANTE)
+      // =========================================================================
+      function resizeCanvasToDisplaySize(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const targetW = Math.max(120, Math.round(rect.width * dpr));
+        const targetH = Math.max(120, Math.round(rect.height * dpr));
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        return { width: targetW, height: targetH, dpr };
+      }
+
+      function drawRadarCanvas(snapshot) {
+        const { width, height, dpr } = resizeCanvasToDisplaySize(dom.radarCanvas);
+        const ctx = dom.radarCanvas.getContext('2d');
+        ctx.clearRect(0, 0, width, height);
+
+        const cx = width / 2.0;
+        const cy = height / 2.0;
+        const maxR = Math.min(cx, cy) - 22 * dpr;
+
+        // Fundo radial escuro
+        const bgGrad = ctx.createRadialGradient(cx, cy, 4 * dpr, cx, cy, maxR);
+        bgGrad.addColorStop(0, '#0d241b');
+        bgGrad.addColorStop(0.65, '#081510');
+        bgGrad.addColorStop(1, '#040a08');
+        ctx.fillStyle = bgGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Anéis de proximidade: LONGE, PERTO, PICO
+        const rings = [
+          { ratio: 1.0, label: 'LONGE', color: 'rgba(52, 211, 153, 0.25)' },
+          { ratio: 0.65, label: 'PERTO', color: 'rgba(251, 191, 36, 0.28)' },
+          { ratio: 0.32, label: 'PICO', color: 'rgba(248, 113, 113, 0.35)' },
+        ];
+
+        ctx.font = `${Math.round(9 * dpr)}px "JetBrains Mono", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        rings.forEach((ring) => {
+          const r = maxR * ring.ratio;
+          ctx.strokeStyle = ring.color;
+          ctx.lineWidth = 1.2 * dpr;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(167, 243, 208, 0.65)';
+          ctx.fillText(ring.label, cx, cy - r + 10 * dpr);
+        });
+
+        // Eixos cruzados
+        ctx.strokeStyle = 'rgba(110, 231, 183, 0.14)';
+        ctx.lineWidth = 1 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(cx - maxR, cy);
+        ctx.lineTo(cx + maxR, cy);
+        ctx.moveTo(cx, cy - maxR);
+        ctx.lineTo(cx, cy + maxR);
+        ctx.stroke();
+
+        // Pontos cardeais rotativos conforme o rumo da bússola
+        const headingDeg = snapshot ? snapshot.headingNorm : normalizeDeg(state.headingDeg);
+        const cardinals = [
+          { label: 'N', deg: 0 },
+          { label: 'L', deg: 90 },
+          { label: 'S', deg: 180 },
+          { label: 'O', deg: 270 },
+        ];
+
+        ctx.font = `bold ${Math.round(11 * dpr)}px Inter, sans-serif`;
+        cardinals.forEach((item) => {
+          const relRad = ((item.deg - headingDeg - 90) * Math.PI) / 180.0;
+          const lx = cx + (maxR + 12 * dpr) * Math.cos(relRad);
+          const ly = cy + (maxR + 12 * dpr) * Math.sin(relRad);
+          ctx.fillStyle = item.label === 'N' ? '#fb7185' : '#6ee7b7';
+          ctx.fillText(item.label, lx, ly);
+        });
+
+        // Linha de varredura animada
+        const sweepRad = (state.sweepAngleDeg * Math.PI) / 180.0;
+        const sx = cx + maxR * Math.cos(sweepRad);
+        const sy = cy + maxR * Math.sin(sweepRad);
+
+        const sweepGrad = ctx.createLinearGradient(cx, cy, sx, sy);
+        sweepGrad.addColorStop(0, 'rgba(34, 197, 94, 0.05)');
+        sweepGrad.addColorStop(1, 'rgba(34, 197, 94, 0.75)');
+        ctx.strokeStyle = sweepGrad;
+        ctx.lineWidth = 2 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(sx, sy);
+        ctx.stroke();
+
+        // Marcador central do usuário/dispositivo
+        ctx.fillStyle = '#a7f3d0';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Marcador do sinal / inseto conforme distância normalizada e classificação
+        const normDist = snapshot ? snapshot.normDist : 1.0;
+        const isFocused = snapshot ? snapshot.isFocused : false;
+        const zone = snapshot ? snapshot.zone : 'LONGE';
+
+        const targetR = maxR * Math.max(0.08, Math.min(0.95, normDist));
+        const azRad = ((headingDeg - 90.0) * Math.PI) / 180.0;
+        const tx = cx + targetR * Math.cos(azRad);
+        const ty = cy + targetR * Math.sin(azRad);
+
+        if (isFocused && state.listening) {
+          let fill = '#22c55e';
+          let halo = 'rgba(34, 197, 94, 0.35)';
+          let radius = 6.5 * dpr;
+
+          if (zone === 'MUITO PERTO (PICO)') {
+            fill = '#ef4444';
+            halo = 'rgba(239, 68, 68, 0.42)';
+            radius = 9.0 * dpr;
+          } else if (zone === 'PERTO') {
+            fill = '#f59e0b';
+            halo = 'rgba(245, 158, 11, 0.38)';
+            radius = 7.5 * dpr;
+          }
+
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(tx, ty, radius + 5 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = fill;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5 * dpr;
+          ctx.beginPath();
+          ctx.arc(tx, ty, radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          // Ponto discreto na borda quando inativo ou fora do foco espectral
+          ctx.fillStyle = zone === 'RUÍDO LARGO (IGNORADO)' ? '#94a3b8' : '#475569';
+          ctx.beginPath();
+          ctx.arc(tx, ty, 4.5 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawHistoryCanvas() {
+        const { width, height, dpr } = resizeCanvasToDisplaySize(dom.historyCanvas);
+        const ctx = dom.historyCanvas.getContext('2d');
+        ctx.clearRect(0, 0, width, height);
+
+        const padLeft = 44 * dpr;
+        const padRight = 14 * dpr;
+        const padTop = 14 * dpr;
+        const padBottom = 26 * dpr;
+
+        const plotW = Math.max(20, width - padLeft - padRight);
+        const plotH = Math.max(20, height - padTop - padBottom);
+
+        // Grade horizontal e vertical
+        ctx.strokeStyle = 'rgba(110, 231, 183, 0.12)';
+        ctx.lineWidth = 1 * dpr;
+
+        const rows = 4;
+        for (let r = 0; r <= rows; r++) {
+          const y = padTop + (plotH * r) / rows;
+          ctx.beginPath();
+          ctx.moveTo(padLeft, y);
+          ctx.lineTo(padLeft + plotW, y);
+          ctx.stroke();
+        }
+
+        const cols = 6;
+        for (let c = 0; c <= cols; c++) {
+          const x = padLeft + (plotW * c) / cols;
+          ctx.beginPath();
+          ctx.moveTo(x, padTop);
+          ctx.lineTo(x, padTop + plotH);
+          ctx.stroke();
+        }
+
+        const eArr = state.histEnergy;
+        const pArr = state.histPulseThr;
+        const pkArr = state.histPeakThr;
+        const { pulseThr, peakThr } = getThresholds();
+
+        let maxVal = Math.max(0.05, peakThr * 1.25);
+        for (let i = 0; i < eArr.length; i++) {
+          if (eArr[i] * 1.2 > maxVal) maxVal = eArr[i] * 1.2;
+          if (pkArr[i] * 1.15 > maxVal) maxVal = pkArr[i] * 1.15;
+        }
+
+        // Rótulos do eixo Y
+        ctx.fillStyle = 'rgba(167, 243, 208, 0.65)';
+        ctx.font = `${Math.round(9 * dpr)}px "JetBrains Mono", monospace`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let r = 0; r <= rows; r++) {
+          const frac = 1.0 - r / rows;
+          const val = maxVal * frac;
+          const y = padTop + plotH * (r / rows);
+          ctx.fillText(val.toFixed(3), padLeft - 6 * dpr, y);
+        }
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`-${HISTORY_LEN} quadros`, padLeft + 24 * dpr, padTop + plotH + 6 * dpr);
+        ctx.fillText('Agora', padLeft + plotW - 14 * dpr, padTop + plotH + 6 * dpr);
+
+        const toX = (idx, total) => {
+          if (total <= 1) return padLeft + plotW;
+          return padLeft + (idx / (HISTORY_LEN - 1)) * plotW;
+        };
+        const toY = (val) => {
+          const clamped = Math.max(0, Math.min(maxVal, val));
+          return padTop + plotH - (clamped / maxVal) * plotH;
+        };
+
+        // Helper para desenhar série
+        const drawSeries = (arr, strokeStyle, lineWidth, dash = []) => {
+          if (!arr || arr.length === 0) return;
+          ctx.save();
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = lineWidth * dpr;
+          ctx.setLineDash(dash.map((d) => d * dpr));
+          ctx.beginPath();
+          for (let i = 0; i < arr.length; i++) {
+            const x = toX(i, arr.length);
+            const y = toY(arr[i]);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        if (eArr.length === 0) {
+          // Desenha limiares atuais mesmo antes de iniciar
+          const yPulse = toY(pulseThr);
+          const yPeak = toY(peakThr);
+          ctx.save();
+          ctx.setLineDash([4 * dpr, 4 * dpr]);
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+          ctx.lineWidth = 1.2 * dpr;
+          ctx.beginPath();
+          ctx.moveTo(padLeft, yPulse);
+          ctx.lineTo(padLeft + plotW, yPulse);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(248, 113, 113, 0.55)';
+          ctx.beginPath();
+          ctx.moveTo(padLeft, yPeak);
+          ctx.lineTo(padLeft + plotW, yPeak);
+          ctx.stroke();
+          ctx.restore();
+          return;
+        }
+
+        drawSeries(pkArr, '#f87171', 1.3, [3, 3]);
+        drawSeries(pArr, '#fbbf24', 1.4, [5, 3]);
+        drawSeries(eArr, '#38bdf8', 2.2, []);
+      }
+
+      // =========================================================================
+      // 7. ATUALIZAÇÃO DA INTERFACE E EXPORTAÇÃO CSV
+      // =========================================================================
+      function updateMetricsDom(snapshot, nowMs) {
+        if (!snapshot) return;
+
+        dom.energyBar.style.width = `${snapshot.barPct.toFixed(1)}%`;
+        dom.metricEnergy.textContent = snapshot.smoothed.toFixed(4);
+        dom.metricDb.textContent = `${snapshot.dbRel.toFixed(1)} dB`;
+        dom.metricFocus.textContent = `${snapshot.focusPct.toFixed(1)}%`;
+        dom.metricCadence.textContent = `${snapshot.cadenceHz.toFixed(1)}/s`;
+        dom.metricTrend.textContent = snapshot.trend;
+        dom.metricHeading.textContent = `${Math.round(snapshot.headingNorm)}° (${snapshot.cardinal})`;
+
+        dom.zoneBadge.textContent = `ZONA: ${snapshot.zone}`;
+        dom.patternBadge.textContent = `Padrão: ${snapshot.pattern}`;
+        dom.sampleCounter.textContent = `Registros CSV: ${state.csvRows.length} | Pulsos: ${state.pulseCount}`;
+
+        if (state.pulseActive) {
+          dom.pulseStatusText.textContent = 'Pulso: ATIVO';
+          dom.pulseStatusText.className = 'font-bold text-amber-300';
+        } else {
+          dom.pulseStatusText.textContent = 'Pulso: Inativo';
+          dom.pulseStatusText.className = 'font-semibold text-emerald-300';
+        }
+
+        if (state.compassLive && (nowMs - state.lastCompassEventMs) < 4000) {
+          dom.compassSourceBadge.textContent = state.compassSourceLabel;
+          dom.compassSourceBadge.className = 'rounded-md bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-mono text-emerald-300';
+        } else {
+          dom.compassSourceBadge.textContent = 'Rumo Manual';
+          dom.compassSourceBadge.className = 'rounded-md bg-panel2 border border-line px-2 py-0.5 text-[11px] font-mono text-emerald-200/75';
+        }
+      }
+
+      function exportCsv() {
+        if (state.csvRows.length === 0) {
+          showMessage('Ainda não há leituras gravadas para exportar. Inicie a escuta primeiro.', 'info');
+          return;
+        }
+
+        const header = [
+          'timestamp',
+          'energia_suavizada',
+          'foco_espectral_pct',
+          'cadencia_hz',
+          'db_rel',
+          'tendencia',
+          'pulso_ativo',
+          'total_pulsos',
+          'zona',
+          'padrao',
+          'sensibilidade',
+          'foco_min_pct',
+          'rumo_graus',
+          'rumo_cardeal',
+        ];
+
+        const escapeCell = (val) => {
+          const str = String(val ?? '');
+          if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+            return `"${str.replace(/"/g, '""')}"`;
+          }
+          return str;
+        };
+
+        const lines = [header.join(',')];
+        for (let i = 0; i < state.csvRows.length; i++) {
+          lines.push(state.csvRows[i].map(escapeCell).join(','));
+        }
+
+        const csvContent = lines.join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = CSV_FILENAME;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showMessage(`Arquivo "${CSV_FILENAME}" exportado com ${state.csvRows.length} registros.`, 'success');
+      }
+
+      // =========================================================================
+      // 8. LOOP DE ANIMAÇÃO E EVENTOS DE CONTROLE
+      // =========================================================================
+      function bindEvents() {
+        dom.btnToggleAudio.addEventListener('click', async () => {
+          if (state.listening) {
+            stopAudioCapture();
+          } else {
+            await startAudioCapture();
+          }
+        });
+
+        dom.btnEnableCompass.addEventListener('click', async () => {
+          await requestCompassPermission();
+        });
+
+        dom.sliderSensitivity.addEventListener('input', (e) => {
+          state.sensitivityPct = Number(e.target.value);
+          syncControlLabels();
+        });
+
+        dom.sliderFocus.addEventListener('input', (e) => {
+          state.focusMinPct = Number(e.target.value);
+          syncControlLabels();
+        });
+
+        dom.sliderHeading.addEventListener('input', (e) => {
+          state.headingDeg = normalizeDeg(e.target.value);
+          state.compassLive = false;
+          syncControlLabels();
+        });
+
+        dom.btnSensMinus.addEventListener('click', () => {
+          state.sensitivityPct = Math.max(5, state.sensitivityPct - 5);
+          dom.sliderSensitivity.value = String(state.sensitivityPct);
+          syncControlLabels();
+        });
+
+        dom.btnSensPlus.addEventListener('click', () => {
+          state.sensitivityPct = Math.min(100, state.sensitivityPct + 5);
+          dom.sliderSensitivity.value = String(state.sensitivityPct);
+          syncControlLabels();
+        });
+
+        dom.btnFocusMinus.addEventListener('click', () => {
+          state.focusMinPct = Math.max(5, state.focusMinPct - 5);
+          dom.sliderFocus.value = String(state.focusMinPct);
+          syncControlLabels();
+        });
+
+        dom.btnFocusPlus.addEventListener('click', () => {
+          state.focusMinPct = Math.min(85, state.focusMinPct + 5);
+          dom.sliderFocus.value = String(state.focusMinPct);
+          syncControlLabels();
+        });
+
+        dom.btnHeadMinus.addEventListener('click', () => {
+          state.headingDeg = normalizeDeg(state.headingDeg - 15);
+          state.compassLive = false;
+          dom.sliderHeading.value = String(Math.round(state.headingDeg));
+          syncControlLabels();
+        });
+
+        dom.btnHeadPlus.addEventListener('click', () => {
+          state.headingDeg = normalizeDeg(state.headingDeg + 15);
+          state.compassLive = false;
+          dom.sliderHeading.value = String(Math.round(state.headingDeg));
+          syncControlLabels();
+        });
+
+        dom.btnResetPulses.addEventListener('click', () => {
+          state.pulseCount = 0;
+          state.pulseActive = false;
+          state.pulseTimestamps = [];
+          dom.sampleCounter.textContent = `Registros CSV: ${state.csvRows.length} | Pulsos: 0`;
+          showMessage('Contagem de pulsos zerada.', 'info');
+        });
+
+        dom.btnClearHistory.addEventListener('click', () => {
+          state.histEnergy = [];
+          state.histPulseThr = [];
+          state.histPeakThr = [];
+          drawHistoryCanvas();
+          showMessage('Histórico rolante do gráfico limpo.', 'info');
+        });
+
+        dom.btnExportCsv.addEventListener('click', exportCsv);
+
+        window.addEventListener('resize', () => {
+          drawRadarCanvas(null);
+          drawHistoryCanvas();
+        });
+      }
+
+      function animationLoop(nowMs) {
+        state.sweepAngleDeg = (state.sweepAngleDeg + 2.4) % 360.0;
+
+        let snapshot = null;
+        if (state.listening) {
+          snapshot = stepAudioAnalysis(nowMs);
+        }
+
+        if (snapshot && (nowMs - state.lastUiUpdateMs >= 80)) {
+          state.lastUiUpdateMs = nowMs;
+          updateMetricsDom(snapshot, nowMs);
+        }
+
+        drawRadarCanvas(snapshot);
+        drawHistoryCanvas();
+
+        requestAnimationFrame(animationLoop);
+      }
+
+      // Inicialização
+      setupPwaSupport();
+      bindEvents();
+      syncControlLabels();
+      drawRadarCanvas(null);
+      drawHistoryCanvas();
+      requestAnimationFrame(animationLoop);
+    })();
+  </script>
+</body>
+</html>
